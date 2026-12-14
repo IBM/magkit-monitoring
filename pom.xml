@@ -12,18 +12,17 @@
     <name>IBM iX Magnolia Monitoring</name>
 
     <properties>
-        <!-- Magnolia version from super pom, upgrade if needed -->
-        <!--version.magnolia>6.4.2</version.magnolia-->
+        <!-- overrides the Magnolia version of magkit-pom 1.2.0 (6.4.2) -->
+        <version.magnolia>6.4.12</version.magnolia>
 
         <!-- keep in sync with the Magnolia version -->
         <version.magnolia.license>3.0.0</version.magnolia.license>
         <!-- Test dependencies -->
-        <version.surefire>3.5.6</version.surefire>
-        <version.bytebuddy>1.14.18</version.bytebuddy>
+        <version.surefire>3.5.5</version.surefire>
         <version.magkit.test>1.2.0</version.magkit.test>
     </properties>
 
-     <dependencies>
+    <dependencies>
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
@@ -83,18 +82,6 @@
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>net.bytebuddy</groupId>
-            <artifactId>byte-buddy</artifactId>
-            <version>${version.bytebuddy}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>net.bytebuddy</groupId>
-            <artifactId>byte-buddy-agent</artifactId>
-            <version>${version.bytebuddy}</version>
             <scope>test</scope>
         </dependency>
         <dependency>

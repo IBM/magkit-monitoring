@@ -14,3 +14,6 @@ target
 pom.xml.releaseBackup
 pom.xml.versionsBackup
 release.properties
+
+# heap dumps written by tests and local runs
+tmp/
