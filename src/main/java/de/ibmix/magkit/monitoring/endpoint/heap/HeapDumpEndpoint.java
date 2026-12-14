@@ -37,6 +37,7 @@ import javax.management.MBeanServer;
 import java.io.File;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * REST endpoint producing a JVM heap dump file for offline memory analysis.
@@ -56,7 +57,8 @@ import java.lang.management.ManagementFactory;
  * <p><strong>Null and Error Handling</strong></p>
  * On I/O errors logs exception and still attempts to respond; resulting file may be null causing runtime issues downstream.
  * <p><strong>Thread-Safety</strong></p>
- * Stateless; concurrent dumps may consume disk and memory resources. Consider rate limiting.
+ * Only one heap dump is written at a time. A request that arrives while another dump is being written is answered with status 409 (Conflict),
+ * so it can neither remove the dump in progress nor queue up a second one.
  * <p><strong>Usage Example</strong></p>
  * <pre>{@code
  * Response r = heapDumpEndpoint.getHeapDump();
@@ -78,6 +80,8 @@ public class HeapDumpEndpoint extends AbstractMonitoringEndpoint<MonitoringEndpo
     public static final String FILE_EXTENSION = "-jmap.hprof";
     public static final String FILE_ENCODING = "UTF-8";
 
+    private static final AtomicBoolean DUMP_IN_PROGRESS = new AtomicBoolean(false);
+
     @Inject
     protected HeapDumpEndpoint(MonitoringEndpointDefinition endpointDefinition) {
         super(endpointDefinition);
@@ -85,29 +89,48 @@ public class HeapDumpEndpoint extends AbstractMonitoringEndpoint<MonitoringEndpo
 
     /**
      * Generates a heap dump file and returns it as downloadable response.
+     * Answers with status 409 (Conflict) while another heap dump is being written.
      * @return response containing heap dump file as attachment
      */
     @GET
     @Path("")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
     public Response getHeapDump() {
-        // by default dump only the live objects
-        // StringBuffer heapDumpData = new StringBuffer();
+        if (!DUMP_IN_PROGRESS.compareAndSet(false, true)) {
+            return Response.status(Response.Status.CONFLICT).entity("Another heap dump is in progress.").type(MediaType.TEXT_PLAIN).build();
+        }
         File file = null;
         boolean live = true;
         try {
             File dir = new File(FILE_LOCATION);
             dir.mkdirs();
+            removeOldDumps(dir);
             file = new File(dir, FILE_NAME + System.currentTimeMillis() + FILE_EXTENSION);
             String currentFileName = file.getPath();
             dumpHeap(currentFileName, live);
         } catch (IOException e) {
             LOGGER.error(e.getMessage(), e);
+        } finally {
+            DUMP_IN_PROGRESS.set(false);
         }
 
-        // Header setting is optional
         return Response.ok(file, MediaType.APPLICATION_OCTET_STREAM)
                 .header("Content-Disposition", "attachment; filename=\"" + file.getName() + "\"").build();
+    }
+
+    /**
+     * Deletes dumps of earlier requests. The current dump cannot be deleted here, because the response streams it after this method returns.
+     * @param dir the dump directory
+     */
+    private void removeOldDumps(File dir) {
+        File[] oldDumps = dir.listFiles((d, name) -> name.startsWith(FILE_NAME) && name.endsWith(FILE_EXTENSION));
+        if (oldDumps != null) {
+            for (File old : oldDumps) {
+                if (!old.delete()) {
+                    LOGGER.warn("Could not delete old heap dump {}", old.getPath());
+                }
+            }
+        }
     }
 
     /**

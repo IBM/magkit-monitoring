@@ -1,8 +1,6 @@
 # Magnolia Monitoring Module
 [![build-module](https://github.com/IBM/magkit-monitoring/actions/workflows/build.yaml/badge.svg)](https://github.com/IBM/magkit-monitoring/actions/workflows/build.yaml)
 [![Magnolia compatibility](https://img.shields.io/badge/magnolia-6.4-brightgreen.svg)](https://www.magnolia-cms.com)
-[![Magnolia compatibility](https://img.shields.io/badge/magnolia-6.3-brightgreen.svg)](https://www.magnolia-cms.com)
-[![Magnolia compatibility](https://img.shields.io/badge/magnolia-6.2-brightgreen.svg)](https://www.magnolia-cms.com)
 
 ## Scope
 
@@ -38,7 +36,10 @@ You can browse available artifacts through [Magnolia's Nexus](https://nexus.magn
 | 1.1.1 | 11   | 6.2.19   | 1.0.8       | 1.10.5     |
 | 1.1.2 | 11   | 6.2.45   | 1.0.10      | 1.10.5     |
 | 1.2.0 | 17   | 6.3.17   | 1.1.0       | 1.14.1     |
-| 1.3.0 | 17   | 6.4.2    | 1.2.0       | 1.16.0     |
+| 1.3.0 | 17   | 6.4.12   | 1.2.0       | 1.17.1     |
+
+Version 1.3.0 requires Magnolia 6.4.x, Java 17 or newer and a Jakarta EE 10 servlet container (e.g. Tomcat 10.1 or newer).
+It does not run on Magnolia 6.3 or older. Use version 1.2.0 for Magnolia 6.3 and version 1.1.2 for Magnolia 6.2.
 
 Add this dependency to your Magnolia installation
 ```xml
@@ -48,7 +49,7 @@ Add this dependency to your Magnolia installation
     <version>1.3.0</version>
 </dependency>
 ```
-If you need an older version, then use version 1.1.1
+If you need a version older than 1.1.1, then use the old Maven coordinates
 ```xml
 <dependency>
     <groupId>com.aperto.magkit</groupId>
