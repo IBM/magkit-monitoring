@@ -20,15 +20,26 @@ package de.ibmix.magkit.monitoring;
  * #L%
  */
 
+import de.ibmix.magkit.monitoring.endpoint.prometheus.PrometheusFilter;
+import info.magnolia.jcr.nodebuilder.task.ErrorHandling;
+import info.magnolia.jcr.nodebuilder.task.NodeBuilderTask;
+import info.magnolia.jcr.util.NodeTypes;
+import info.magnolia.module.DefaultModuleVersionHandler;
+import info.magnolia.module.InstallContext;
+import info.magnolia.module.delta.ArrayDelegateTask;
+import info.magnolia.module.delta.BootstrapConditionally;
+import info.magnolia.module.delta.FilterOrderingTask;
+import info.magnolia.module.delta.NodeExistsDelegateTask;
+import info.magnolia.module.delta.Task;
+import info.magnolia.module.model.Version;
+
 import java.util.ArrayList;
 import java.util.List;
 
-import info.magnolia.module.DefaultModuleVersionHandler;
-import info.magnolia.module.InstallContext;
-import info.magnolia.module.delta.BootstrapConditionally;
-import info.magnolia.module.delta.FilterOrderingTask;
-import info.magnolia.module.delta.Task;
-import info.magnolia.module.model.Version;
+import static info.magnolia.jcr.nodebuilder.Ops.addNode;
+import static info.magnolia.jcr.nodebuilder.Ops.addProperty;
+import static info.magnolia.jcr.nodebuilder.Ops.getNode;
+import static info.magnolia.repository.RepositoryConstants.CONFIG;
 
 /**
  * Module version handler orchestrating install, update and startup tasks for the monitoring module.
@@ -64,6 +75,7 @@ public class MonitoringModuleVersionHandler extends DefaultModuleVersionHandler 
 
     /**
      * Creates a task bootstrapping the monitoring role if absent.
+     *
      * @return bootstrap task instance
      */
     private Task installMonitoringRole() {
@@ -72,6 +84,7 @@ public class MonitoringModuleVersionHandler extends DefaultModuleVersionHandler 
 
     /**
      * Creates a task bootstrapping the monitoring user if absent.
+     *
      * @return bootstrap task instance
      */
     private Task installMonitoringUser() {
@@ -79,40 +92,43 @@ public class MonitoringModuleVersionHandler extends DefaultModuleVersionHandler 
     }
 
     /**
-     * Adds extra install tasks (role &amp; user bootstrap) to default tasks.
-     * @param installContext Magnolia install context
-     * @return list of install tasks including monitoring additions
+     * Create a task with filter installation steps.
+     *
+     * @return filter creation task
      */
+    private Task installMonitoringFilter() {
+        return new NodeExistsDelegateTask("Check prometheus filter", "Check prometheus filter in Magnolia filter chain.", CONFIG, "/server/filters/prometheus", null,
+            new ArrayDelegateTask("Add prometheus filter", "Add prometheus filter to Magnolia filter chain.",
+                new NodeBuilderTask("Add prometheus filter", "Add prometheus filter to Magnolia filter chain.", ErrorHandling.logging, CONFIG,
+                    getNode("server/filters").then(
+                        addNode("prometheus", NodeTypes.Content.NAME).then(
+                            addProperty("class", (Object) PrometheusFilter.class.getName()),
+                            addProperty("enabled", true)
+                        )
+                    )
+                ),
+                new FilterOrderingTask("prometheus", new String[]{"contentType"})
+            )
+        );
+    }
+
     @Override
     protected List<Task> getExtraInstallTasks(InstallContext installContext) {
-        List<Task> installTasks = new ArrayList<>(super.getExtraInstallTasks(installContext));
-        installTasks.add(installMonitoringRole());
-        installTasks.add(installMonitoringUser());
-        return installTasks;
+        return List.of(installMonitoringFilter());
     }
 
     /**
      * Adds extra update tasks (role &amp; user bootstrap) to default tasks.
+     *
      * @param forVersion target version for update
      * @return list of update tasks including monitoring additions
      */
     @Override
     protected List<Task> getDefaultUpdateTasks(Version forVersion) {
         List<Task> updateTasks = new ArrayList<>(super.getDefaultUpdateTasks(forVersion));
+        updateTasks.add(installMonitoringFilter());
         updateTasks.add(installMonitoringRole());
         updateTasks.add(installMonitoringUser());
         return updateTasks;
-    }
-
-    /**
-     * Adds startup task ordering Prometheus filter relative to contentType filter.
-     * @param installContext Magnolia install context
-     * @return list of startup tasks including filter ordering
-     */
-    @Override
-    protected List<Task> getStartupTasks(InstallContext installContext) {
-        List<Task> startupTasks = new ArrayList<>(super.getStartupTasks(installContext));
-        startupTasks.add(new FilterOrderingTask("prometheus", new String[] { "contentType" }));
-        return startupTasks;
     }
 }

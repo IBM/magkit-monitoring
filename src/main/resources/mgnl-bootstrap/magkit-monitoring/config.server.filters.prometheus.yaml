@@ -1,4 +1,0 @@
-'prometheus':
-  'class': de.ibmix.magkit.monitoring.endpoint.prometheus.PrometheusFilter
-  'enabled': true
-  'jcr:primaryType': mgnl:content
