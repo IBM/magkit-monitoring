@@ -71,6 +71,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  * }</pre>
  * <p><strong>Important Details</strong></p>
  * Large log files are streamed fully into memory (StringBuilder); consider pagination or tailing for very large files.
+ *
  * @author Dan Olaru (IBM)
  * @author MIHAELA PAPARETE (IBM)
  * @since 2020-04-09
@@ -78,7 +79,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 @Path("")
 @DynamicPath
 public class LogsEndpoint extends AbstractMonitoringEndpoint<MonitoringEndpointDefinition> {
-
     private static final Logger LOGGER = LoggerFactory.getLogger(LogsEndpoint.class);
 
     private final String _baseLogFilePath;
@@ -91,6 +91,7 @@ public class LogsEndpoint extends AbstractMonitoringEndpoint<MonitoringEndpointD
 
     /**
      * Returns a JSON list of available .log files with their access URIs.
+     *
      * @return HTTP response containing list of {@link LogInfo}
      */
     @GET
@@ -100,10 +101,10 @@ public class LogsEndpoint extends AbstractMonitoringEndpoint<MonitoringEndpointD
         List<LogInfo> logFolderContents = new ArrayList<>();
 
         // ignores other files that might be in the logs folder that don't have the extension ".log"
-        try (DirectoryStream<java.nio.file.Path> paths = Files.newDirectoryStream(Paths.get(_baseLogFilePath), "*.log")) {
+        try {
             String uriPath = MgnlContext.getWebContext().getRequest().getRequestURI();
-
-            paths.forEach(f -> logFolderContents.add(new LogInfo(f.getFileName().toString(), uriPath + "/" + f.getFileName())));
+            final List<String> logFiles = retrieveLogFiles();
+            logFiles.forEach(f -> logFolderContents.add(new LogInfo(f, uriPath + "/" + f)));
         } catch (IOException e) {
             LOGGER.error("An error occurred:", e);
             return Response.status(Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
@@ -114,6 +115,7 @@ public class LogsEndpoint extends AbstractMonitoringEndpoint<MonitoringEndpointD
 
     /**
      * Returns the content of the specified log file.
+     *
      * @param logName base name or full filename of the log (with or without .log extension)
      * @return HTTP response containing file content or error status
      */
@@ -121,23 +123,39 @@ public class LogsEndpoint extends AbstractMonitoringEndpoint<MonitoringEndpointD
     @Path("/{logName}")
     @Produces(MediaType.TEXT_PLAIN)
     public Response logs(@PathParam("logName") String logName) {
-        // preparing the strings
-        String uniformLogName = logName.toLowerCase();
-        String fullLogFilePath = _baseLogFilePath + "/" + uniformLogName + ".log";
+        StringBuilder contentBuilder = new StringBuilder();
 
-        if (uniformLogName.endsWith(".log")) {
-            fullLogFilePath = _baseLogFilePath + "/" + uniformLogName;
+        String uniformLogName = logName;
+        if (!uniformLogName.endsWith(".log")) {
+            uniformLogName += ".log";
         }
 
-        StringBuilder contentBuilder = new StringBuilder();
-        try (Stream<String> stream = Files.lines(Paths.get(fullLogFilePath), UTF_8)) {
-            stream.forEach(s -> contentBuilder.append(s).append("\r\n"));
+        try {
+            final List<String> logFiles = retrieveLogFiles();
+            if (logFiles.contains(uniformLogName)) {
+                String fullLogFilePath = _baseLogFilePath + "/" + uniformLogName;
+                try (Stream<String> stream = Files.lines(Paths.get(fullLogFilePath), UTF_8)) {
+                    stream.forEach(s -> contentBuilder.append(s).append(System.lineSeparator()));
+                }
+            }
         } catch (IOException e) {
             LOGGER.error("An error occurred:", e);
-            return Response.status(Status.BAD_REQUEST).entity("The specified log file couldn't be found!").build();
         }
 
-        return Response.status(Status.OK).entity(contentBuilder).build();
+        if (contentBuilder.isEmpty()) {
+            return Response.status(Status.BAD_REQUEST).entity("The specified log file couldn't be found!").build();
+        } else {
+            return Response.status(Status.OK).entity(contentBuilder).build();
+        }
     }
 
+    private List<String> retrieveLogFiles() throws IOException {
+        List<String> logFiles = new ArrayList<>();
+        try (DirectoryStream<java.nio.file.Path> paths = Files.newDirectoryStream(Paths.get(_baseLogFilePath), "*.log")) {
+            paths.forEach(f ->
+                logFiles.add(f.getFileName().toString())
+            );
+        }
+        return logFiles;
+    }
 }

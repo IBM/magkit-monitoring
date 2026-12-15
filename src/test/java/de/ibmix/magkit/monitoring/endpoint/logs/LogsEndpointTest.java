@@ -36,12 +36,14 @@ import java.util.List;
 
 import static de.ibmix.magkit.test.cms.context.ContextMockUtils.mockWebContext;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Unit tests for {@link LogsEndpoint} covering directory listing, error handling and log content retrieval.
  * Ensures .log filtering, URI composition, CRLF line endings, extension handling and case-insensitive access.
+ *
  * @author GitHub Copilot
  * @since 2025-11-12
  */
@@ -86,7 +88,7 @@ public class LogsEndpointTest {
         try (jakarta.ws.rs.core.Response response = endpoint.availableLogs()) {
             assertEquals(200, response.getStatus());
             Object entity = response.getEntity();
-            assertTrue(entity instanceof java.util.List);
+            assertInstanceOf(List.class, entity);
             @SuppressWarnings("unchecked")
             List<LogInfo> infos = (List<LogInfo>) entity;
             assertEquals(2, infos.size());
@@ -122,9 +124,9 @@ public class LogsEndpointTest {
         try (jakarta.ws.rs.core.Response response = endpoint.logs("system")) {
             assertEquals(200, response.getStatus());
             Object entity = response.getEntity();
-            assertTrue(entity instanceof StringBuilder);
+            assertInstanceOf(StringBuilder.class, entity);
             String content = entity.toString();
-            assertTrue(content.contains("line1\r\nline2\r\n"));
+            assertTrue(content.contains("line1" + System.lineSeparator() + "line2" + System.lineSeparator()));
         }
     }
 
@@ -140,23 +142,7 @@ public class LogsEndpointTest {
         try (jakarta.ws.rs.core.Response response = endpoint.logs("access.log")) {
             assertEquals(200, response.getStatus());
             String content = response.getEntity().toString();
-            assertTrue(content.contains("a1\r\na2\r\n"));
-        }
-    }
-
-    /**
-     * Verifies case-insensitive handling of log names including extension.
-     */
-    @Test
-    public void testLogsCaseInsensitiveExtension() {
-        MonitoringEndpointDefinition def = Mockito.mock(MonitoringEndpointDefinition.class);
-        MagnoliaConfigurationProperties props = Mockito.mock(MagnoliaConfigurationProperties.class);
-        Mockito.when(props.getProperty("magnolia.logs.dir")).thenReturn(_tempLogDir.toString());
-        LogsEndpoint endpoint = new LogsEndpoint(def, props);
-        try (jakarta.ws.rs.core.Response response = endpoint.logs("SyStEm.LoG")) {
-            assertEquals(200, response.getStatus());
-            String content = response.getEntity().toString();
-            assertTrue(content.contains("line1\r\nline2\r\n"));
+            assertTrue(content.contains("a1" + System.lineSeparator() + "a2" + System.lineSeparator()));
         }
     }
 
@@ -201,7 +187,7 @@ public class LogsEndpointTest {
         try (jakarta.ws.rs.core.Response response = endpoint.availableLogs()) {
             assertEquals(200, response.getStatus());
             Object entity = response.getEntity();
-            assertTrue(entity instanceof java.util.List);
+            assertInstanceOf(List.class, entity);
             @SuppressWarnings("unchecked")
             List<LogInfo> infos = (List<LogInfo>) entity;
             assertEquals(0, infos.size());
@@ -229,23 +215,6 @@ public class LogsEndpointTest {
         try (jakarta.ws.rs.core.Response response = endpoint.logs("doesNotExist")) {
             assertEquals(400, response.getStatus());
             assertEquals("The specified log file couldn't be found!", response.getEntity());
-        }
-    }
-
-    /**
-     * Verifies system.log content ends with CRLF after last line when accessed with explicit extension.
-     */
-    @Test
-    public void testLogsExplicitExtensionEndsWithCrlf() {
-        MonitoringEndpointDefinition def = Mockito.mock(MonitoringEndpointDefinition.class);
-        MagnoliaConfigurationProperties props = Mockito.mock(MagnoliaConfigurationProperties.class);
-        Mockito.when(props.getProperty("magnolia.logs.dir")).thenReturn(_tempLogDir.toString());
-        LogsEndpoint endpoint = new LogsEndpoint(def, props);
-        try (jakarta.ws.rs.core.Response response = endpoint.logs("system.log")) {
-            assertEquals(200, response.getStatus());
-            String content = response.getEntity().toString();
-            assertTrue(content.endsWith("\r\n"));
-            assertTrue(content.contains("line1\r\nline2\r\n"));
         }
     }
 }
